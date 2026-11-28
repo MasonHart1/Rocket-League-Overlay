@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        .reset-button {
+            width: 100%;
+            margin-top: 16px;
+            padding: 10px;
+            border: 1px solid #fb7185;
+            border-radius: 7px;
+            background: transparent;
+            color: #fb7185;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .reset-button:hover {
+            background: #fb718520;
+        }
+
+        body {
+            margin: 0;
+            background: transparent;
+            font-family: Arial, sans-serif;
+            color: white;
+        }
+
+        .overlay {
+            width: 430px;
+            padding: 18px;
+            background: rgba(12, 16, 29, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            box-shadow: 0 8px 30px #0008;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            letter-spacing: 2px;
+            font-size: 15px;
+            margin-bottom: 18px;
+        }
+
+        .live {
+            color: #4ade80;
+            font-size: 11px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .stat {
+            padding: 14px;
+            border-radius: 9px;
+            background: #20283a;
+        }
+
+        .number {
+            font-size: 36px;
+            font-weight: 800;
+        }
+
+        .label {
+            font-size: 11px;
+            color: #aab4c8;
+            letter-spacing: 1.5px;
+        }
+
+        .wins .number {
+            color: #4ade80;
+        }
+
+        .losses .number {
+            color: #fb7185;
+        }
+
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding-top: 13px;
+            border-top: 1px solid #394153;
+            font-size: 13px;
+        }
+
+        .value {
+            font-weight: bold;
+        }
+
+        .mmr .number {
+            color: #60a5fa;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="overlay">
+        <div class="header">
+            <span class="title">ROCKET LEAGUE</span>
+            <span class="live">● LIVE STATS</span>
+        </div>
+
+        <div class="stats">
+            <div class="stat wins">
+                <div class="number" id="wins">0</div>
+                <div class="label">WINS</div>
+            </div>
+
+            <div class="stat losses">
+                <div class="number" id="losses">0</div>
+                <div class="label">LOSSES</div>
+            </div>
+            <div class="stat mmr">
+                <div class="number" id="rank">N/A</div>
+                <div class="label" id="mmr">N/A</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <span>WIN RATE</span>
+            <span class="value" id="rate">0%</span>
+        </div>
+
+        <div class="footer">
+            <span>CURRENT STREAK</span>
+            <span class="value" id="streak">—</span>
+        </div>
+
+        <div class="footer">
+            <span>TOTAL MATCHES</span>
+            <span class="value" id="total">0</span>
+        </div>
+        <button class="reset-button" onclick="resetStats()">
+            RESET STATS
+        </button>
+    </div>
+    <script>
+
+        function updateStats(stats) {
+            const wins = stats.wins || 0;
+            const losses = stats.losses || 0;
+            const total = wins + losses;
+
+            document.getElementById("wins").textContent = wins;
+            document.getElementById("losses").textContent = losses;
+
+            document.getElementById("rate").textContent =
+                total ? (wins / total * 100).toFixed(1) + "%" : "0%";
+
+            document.getElementById("streak").textContent =
+                stats.streakCount
+                    ? stats.streakCount + " " + stats.streakType
+                    : "—";
+
+            document.getElementById("total").textContent = total;
+
+            // MMR
+            document.getElementById("rank").textContent =
+                stats.currentMMR ?? "N/A";
+            console.log(stats.currentMMR)
+            console.log(stats.latestMMR)
+
+            document.getElementById("mmr").textContent =
+                stats.currentGamemodeName ?? "NO MODE";
+        }
+
+
+        async function start() {
+            try {
+                const response = await fetch("/stats");
+                updateStats(await response.json());
+            } catch (error) {
+                console.log("Could not load stats");
+            }
+
+            const socket = new WebSocket("ws://" + location.host);
+
+            socket.onmessage = event => {
+                updateStats(JSON.parse(event.data));
+            };
+
+            socket.onclose = () => {
+                setTimeout(start, 3000);
+            };
+        }
+
+        async function resetStats() {
+            if (!confirm("Are you sure you want to reset all stats?")) {
+                return;
+            }
+
+            try {
+                const response = await fetch("/reset", {
+                    method: "POST"
+                });
+
+                if (!response.ok) {
+                    throw new Error("Reset failed");
+                }
+
+                console.log("Stats successfully reset!");
+            } catch (error) {
+                alert("Could not reset stats.");
+            }
+        }
+
+        start();
+    </script>
+</body>
+
+</html>
